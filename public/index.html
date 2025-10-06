@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>S3 File Upload</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            padding: 40px;
+            max-width: 500px;
+            width: 100%;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            color: #333;
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 1.1rem;
+        }
+
+        .upload-form {
+            margin-bottom: 30px;
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            margin-bottom: 20px;
+        }
+
+        .file-input {
+            width: 100%;
+            height: 150px;
+            border: 3px dashed #ddd;
+            border-radius: 15px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: #fafafa;
+        }
+
+        .file-input:hover {
+            border-color: #667eea;
+            background: #f0f2ff;
+        }
+
+        .file-input.dragover {
+            border-color: #667eea;
+            background: #f0f2ff;
+            transform: scale(1.02);
+        }
+
+        .file-input input[type="file"] {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        .file-icon {
+            font-size: 3rem;
+            color: #ddd;
+            margin-bottom: 10px;
+        }
+
+        .file-text {
+            color: #666;
+            text-align: center;
+        }
+
+        .file-selected {
+            color: #667eea;
+            font-weight: 600;
+            margin-top: 10px;
+        }
+
+        .upload-btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .upload-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .upload-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .progress-container {
+            margin-top: 20px;
+            display: none;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #f0f0f0;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            display: none;
+        }
+
+        .result.success {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+
+        .result.error {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+
+        .file-info {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 15px;
+        }
+
+        .file-info h4 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .file-info p {
+            color: #666;
+            margin: 5px 0;
+            word-break: break-all;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            margin-right: 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .loading {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            margin-top: 10px;
+            color: #667eea;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📁</h1>
+            <h1>File Upload</h1>
+            <p>Upload your files to S3-compatible storage</p>
+        </div>
+
+        <form class="upload-form" id="uploadForm">
+            <div class="file-input-wrapper">
+                <div class="file-input" id="fileInput">
+                    <input type="file" id="fileSelector" name="file" required>
+                    <div class="file-icon">📤</div>
+                    <div class="file-text">
+                        <strong>Click to select a file</strong><br>
+                        or drag and drop here<br>
+                        <small>Maximum file size: 1GB</small>
+                    </div>
+                    <div class="file-selected" id="fileSelected"></div>
+                </div>
+            </div>
+
+            <button type="submit" class="upload-btn" id="uploadBtn">
+                Upload File
+            </button>
+
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                Uploading...
+            </div>
+        </form>
+
+        <div class="progress-container" id="progressContainer">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+        </div>
+
+        <div class="result" id="result"></div>
+    </div>
+
+    <script>
+        const uploadForm = document.getElementById('uploadForm');
+        const fileInput = document.getElementById('fileInput');
+        const fileSelector = document.getElementById('fileSelector');
+        const fileSelected = document.getElementById('fileSelected');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const loading = document.getElementById('loading');
+        const progressContainer = document.getElementById('progressContainer');
+        const progressFill = document.getElementById('progressFill');
+        const result = document.getElementById('result');
+
+        // File input handling
+        fileSelector.addEventListener('change', handleFileSelect);
+        fileInput.addEventListener('click', () => fileSelector.click());
+        
+        // Drag and drop handling
+        fileInput.addEventListener('dragover', handleDragOver);
+        fileInput.addEventListener('dragleave', handleDragLeave);
+        fileInput.addEventListener('drop', handleDrop);
+
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (file) {
+                displaySelectedFile(file);
+            }
+        }
+
+        function handleDragOver(event) {
+            event.preventDefault();
+            fileInput.classList.add('dragover');
+        }
+
+        function handleDragLeave(event) {
+            event.preventDefault();
+            fileInput.classList.remove('dragover');
+        }
+
+        function handleDrop(event) {
+            event.preventDefault();
+            fileInput.classList.remove('dragover');
+            
+            const files = event.dataTransfer.files;
+            if (files.length > 0) {
+                fileSelector.files = files;
+                displaySelectedFile(files[0]);
+            }
+        }
+
+        function displaySelectedFile(file) {
+            const sizeText = formatFileSize(file.size);
+            fileSelected.innerHTML = `
+                <strong>Selected:</strong> ${file.name}<br>
+                <small>Size: ${sizeText} | Type: ${file.type || 'Unknown'}</small>
+            `;
+            fileSelected.style.display = 'block';
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        // Form submission
+        uploadForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            
+            const file = fileSelector.files[0];
+            if (!file) {
+                showResult('Please select a file to upload.', 'error');
+                return;
+            }
+
+            // Validate file size (1GB limit)
+            if (file.size > 1024 * 1024 * 1024) {
+                showResult('File size exceeds 1GB limit.', 'error');
+                return;
+            }
+
+            await uploadFile(file);
+        });
+
+        async function uploadFile(file) {
+            const formData = new FormData();
+            formData.append('file', file);
+
+            // Show loading state
+            uploadBtn.disabled = true;
+            loading.style.display = 'flex';
+            progressContainer.style.display = 'block';
+            result.style.display = 'none';
+
+            try {
+                // Create XMLHttpRequest for progress tracking
+                const xhr = new XMLHttpRequest();
+                
+                // Progress tracking
+                xhr.upload.addEventListener('progress', (event) => {
+                    if (event.lengthComputable) {
+                        const percentComplete = (event.loaded / event.total) * 100;
+                        progressFill.style.width = percentComplete + '%';
+                    }
+                });
+
+                // Promise wrapper for XMLHttpRequest
+                const response = await new Promise((resolve, reject) => {
+                    xhr.addEventListener('load', () => {
+                        if (xhr.status >= 200 && xhr.status < 300) {
+                            resolve(JSON.parse(xhr.responseText));
+                        } else {
+                            reject(new Error(`HTTP ${xhr.status}: ${xhr.statusText}`));
+                        }
+                    });
+
+                    xhr.addEventListener('error', () => {
+                        reject(new Error('Network error occurred'));
+                    });
+
+                    xhr.open('POST', '/upload');
+                    xhr.send(formData);
+                });
+
+                // Success
+                showResult('File uploaded successfully!', 'success', response);
+                resetForm();
+
+            } catch (error) {
+                console.error('Upload error:', error);
+                let errorMessage = 'Upload failed. Please try again.';
+                
+                if (error.message.includes('HTTP 400')) {
+                    errorMessage = 'Invalid file or request. Please check your file.';
+                } else if (error.message.includes('HTTP 413')) {
+                    errorMessage = 'File too large. Maximum size is 1GB.';
+                } else if (error.message.includes('HTTP 500')) {
+                    errorMessage = 'Server error. Please try again later.';
+                } else if (error.message.includes('Network error')) {
+                    errorMessage = 'Network connection failed. Please check your internet connection.';
+                }
+                
+                showResult(errorMessage, 'error');
+            } finally {
+                // Reset UI
+                uploadBtn.disabled = false;
+                loading.style.display = 'none';
+                progressContainer.style.display = 'none';
+                progressFill.style.width = '0%';
+            }
+        }
+
+        function showResult(message, type, data = null) {
+            result.className = `result ${type}`;
+            
+            let content = `<strong>${message}</strong>`;
+            
+            if (data && type === 'success') {
+                content += `
+                    <div class="file-info">
+                        <h4>Upload Details:</h4>
+                        <p><strong>Original Name:</strong> ${data.file.originalName}</p>
+                        <p><strong>File Size:</strong> ${formatFileSize(data.file.size)}</p>
+                        <p><strong>MIME Type:</strong> ${data.file.mimeType}</p>
+                        <p><strong>S3 Key:</strong> ${data.file.s3Key}</p>
+                        ${data.file.location ? `<p><strong>Location:</strong> <a href="${data.file.location}" target="_blank" rel="noopener">${data.file.location}</a></p>` : ''}
+                    </div>
+                `;
+            }
+            
+            result.innerHTML = content;
+            result.style.display = 'block';
+        }
+
+        function resetForm() {
+            fileSelector.value = '';
+            fileSelected.style.display = 'none';
+            fileSelected.innerHTML = '';
+        }
+
+        // Prevent default drag behaviors on the document
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            document.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+            });
+        });
+    </script>
+</body>
+</html>
